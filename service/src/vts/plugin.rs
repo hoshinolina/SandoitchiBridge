@@ -1,5 +1,5 @@
 use std::{
-    collections::{HashSet, VecDeque},
+    collections::{HashMap, HashSet, VecDeque},
     fs,
     net::{TcpStream, UdpSocket},
     sync::{
@@ -47,7 +47,22 @@ struct VTSApiRequest<'a, T> {
     data: Option<T>,
 }
 
-#[derive(serde::Serialize, serde::Deserialize, Debug)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Copy, Clone, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+enum Curve {
+    Linear,
+    EaseIn,
+    EaseOut,
+    EaseInOut,
+}
+
+impl Default for Curve {
+    fn default() -> Self {
+        Curve::Linear
+    }
+}
+
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone)]
 #[serde(rename_all = "camelCase")]
 struct CalcFn {
     name: String,
@@ -55,6 +70,58 @@ struct CalcFn {
     min: f64,
     max: f64,
     default_value: f64,
+    #[serde(default)]
+    smooth: f64,
+    #[serde(default)]
+    curve: Curve,
+}
+
+struct Processor {
+    conf: CalcFn,
+    node: Node,
+}
+
+impl Processor {
+    fn new(conf: &CalcFn, node: Node) -> Processor {
+        Processor {
+            conf: conf.clone(),
+            node,
+        }
+    }
+
+    fn calc(&self, context: &HashMapContext, last: &mut f64) -> f64 {
+        let mut val = self
+            .node
+            .eval_with_context(context)
+            .unwrap()
+            .as_float()
+            .unwrap()
+            .clamp(self.conf.min, self.conf.max);
+
+        if self.conf.curve != Curve::Linear {
+            let t = (val - self.conf.min) / (self.conf.max - self.conf.min);
+
+            let o = match self.conf.curve {
+                Curve::Linear => t,
+                Curve::EaseIn => t * t * t,
+                Curve::EaseOut => 1. - (1. - t).powf(3.),
+                Curve::EaseInOut => {
+                    if t < 0.5 {
+                        4. * t * t * t
+                    } else {
+                        1. - (-2. * t + 2.).powf(3.) / 2.
+                    }
+                }
+            };
+
+            val = self.conf.min + o * (self.conf.max - self.conf.min);
+        }
+
+        val = val * (1. - self.conf.smooth) + *last * self.conf.smooth;
+        *last = val;
+
+        val
+    }
 }
 
 pub struct VTubeStudioPlugin {
@@ -160,6 +227,7 @@ impl VTubeStudioPlugin {
 
         let vts_status = VTubeStudioPlugin::req_status_msg();
         let (mut precalc_funcs, mut used_timestamps, mut new_params) = self.precalc_cfg();
+        let mut last_vals = HashMap::new();
 
         msg_buffer.push_back(vts_status.clone());
         msg_buffer.append(&mut new_params);
@@ -193,7 +261,8 @@ impl VTubeStudioPlugin {
                         }
                     }
                 } else {
-                    let tracking_data = self.tracking_msg(&precalc_funcs, &used_timestamps);
+                    let tracking_data =
+                        self.tracking_msg(&mut precalc_funcs, &mut last_vals, &used_timestamps);
 
                     if tracking_data.is_some() {
                         match websocket.send(tracking_data.unwrap()) {
@@ -343,7 +412,8 @@ impl VTubeStudioPlugin {
 
     fn track_cyclic_info_only(
         &self,
-        precalc_funcs: &Vec<(String, String, Node)>,
+        precalc_funcs: &Vec<Processor>,
+        last_vals: &mut HashMap<String, f64>,
         used_timestamps: &HashSet<u64>,
         face_search_timeout: &u64,
     ) -> Option<Message> {
@@ -373,17 +443,15 @@ impl VTubeStudioPlugin {
             self.insert_cyclic_info(&mut mutex_context, used_timestamps);
 
             let cloned_context = mutex_context.clone();
-            for (key, func, node) in precalc_funcs {
+            for proc in precalc_funcs {
                 for parameter in Self::AFK_PARAMETERS {
-                    if func.contains(parameter) {
+                    if proc.conf.func.contains(parameter) {
+                        let last = last_vals
+                            .entry(proc.conf.name.clone())
+                            .or_insert(proc.conf.default_value);
                         params.push(requests::TrackingParam {
-                            id: key.as_str(),
-                            value: node
-                                .eval_with_context(&cloned_context)
-                                .unwrap()
-                                .as_float()
-                                .unwrap()
-                                .clamp(-1_000_000.0, 1_000_000.0),
+                            id: proc.conf.name.as_str(),
+                            value: proc.calc(&cloned_context, last),
                             weight: Some(1.0),
                         });
                         break;
@@ -412,7 +480,8 @@ impl VTubeStudioPlugin {
 
     fn tracking_msg(
         &self,
-        precalc_funcs: &Vec<(String, String, Node)>,
+        precalc_funcs: &mut Vec<Processor>,
+        last_vals: &mut HashMap<String, f64>,
         used_timestamps: &HashSet<u64>,
     ) -> Option<Message> {
         let mut context = HashMapContext::new();
@@ -425,6 +494,7 @@ impl VTubeStudioPlugin {
             None => {
                 return self.track_cyclic_info_only(
                     precalc_funcs,
+                    last_vals,
                     used_timestamps,
                     &self.face_search_timeout,
                 );
@@ -467,15 +537,13 @@ impl VTubeStudioPlugin {
         let mut params: Vec<requests::TrackingParam> = Vec::new();
 
         if raw_data.face_found {
-            for (key, _, node) in precalc_funcs {
+            for proc in precalc_funcs {
+                let last = last_vals
+                    .entry(proc.conf.name.clone())
+                    .or_insert(proc.conf.default_value);
                 params.push(requests::TrackingParam {
-                    id: key.as_str(),
-                    value: node
-                        .eval_with_context(&context)
-                        .unwrap()
-                        .as_float()
-                        .unwrap()
-                        .clamp(-1000000.0, 1000000.0),
+                    id: proc.conf.name.as_str(),
+                    value: proc.calc(&context, last),
                     weight: Some(1.0),
                 });
             }
@@ -577,13 +645,7 @@ impl VTubeStudioPlugin {
             .collect()
     }
 
-    fn precalc_cfg(
-        &self,
-    ) -> (
-        Vec<(String, String, evalexpr::Node)>,
-        HashSet<u64>,
-        VecDeque<Message>,
-    ) {
+    fn precalc_cfg(&self) -> (Vec<Processor>, HashSet<u64>, VecDeque<Message>) {
         info!(
             "Loadling tranformation config: {}",
             &self.transformation_cfg_path
@@ -621,7 +683,7 @@ impl VTubeStudioPlugin {
         let mut timestamps = HashSet::new();
         let mut precalc_fns: Vec<_> = Vec::new();
         for func in calc_fns.into_iter() {
-            let name: String = func.name;
+            let name: &String = &func.name;
 
             info!("Loading parameter: {}", &name);
             if !def_params.contains(&name) {
@@ -660,7 +722,7 @@ impl VTubeStudioPlugin {
                 }
             };
 
-            precalc_fns.push((name, func.func.clone(), node));
+            precalc_fns.push(Processor::new(&func, node));
         }
 
         info!("Tranformation config loaded");
