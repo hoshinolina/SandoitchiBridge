@@ -19,10 +19,15 @@ use std::{
 pub struct IFacialMocapTrackingClinet;
 
 impl TrackingClient for IFacialMocapTrackingClinet {
-    fn run(ip: String, sender: Sender<TrackingResponse>, active: Arc<AtomicBool>) {
+    fn run(
+        ip: String,
+        bind: Option<&str>,
+        sender: Sender<TrackingResponse>,
+        active: Arc<AtomicBool>,
+    ) {
+        let socket = UdpSocket::bind(bind.unwrap_or("0.0.0.0:0")).unwrap();
         // UDP connection
         let udp_thread = thread::spawn(move || {
-            let socket = UdpSocket::bind("0.0.0.0:0").unwrap();
             let _ = socket.set_read_timeout(Some(time::Duration::new(2, 0)));
             let message = "iFacialMocap_UDPTCP_sahuasouryya9218sauhuiayeta91555dy3719";
 

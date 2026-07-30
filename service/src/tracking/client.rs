@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::tracking::response::TrackingResponse;
 
 pub trait TrackingClient {
-    fn run(ip: String, sender: Sender<TrackingResponse>, active: Arc<AtomicBool>);
+    fn run(ip: String, bind: Option<&str>, sender: Sender<TrackingResponse>, active: Arc<AtomicBool>);
 
     // Something like middleware
     fn send(sender: &Sender<TrackingResponse>, response: TrackingResponse) {

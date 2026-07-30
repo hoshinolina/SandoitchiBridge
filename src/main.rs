@@ -64,6 +64,13 @@ struct Args {
         help = "VTube Studio port to use. Default: 8001"
     )]
     vts_port: u16,
+    #[arg(
+        short = 'b',
+        long,
+        hide_default_value = true,
+        help = "Bind address for receiving connections"
+    )]
+    bind: Option<String>,
 }
 
 fn main() {
@@ -91,12 +98,12 @@ fn main() {
         ).run(active_flag);
     });
 
-    let function: fn(ip: String, sender: Sender<TrackingResponse>, active: Arc<AtomicBool>);
+    let function: fn(ip: String, bind: Option<&str>, sender: Sender<TrackingResponse>, active: Arc<AtomicBool>);
     match args.tracking_client {
         TrackingClientType::VTubeStudio => function = VTubeStudioTrackingClient::run,
         TrackingClientType::IFacialMocap => function = IFacialMocapTrackingClinet::run,
     }
-    let phonetr_handler = thread::spawn(move || function(args.phone_ip, sender, active_flag_clone));
+    let phonetr_handler = thread::spawn(move || function(args.phone_ip, args.bind.as_deref(), sender, active_flag_clone));
 
     let _ = pctr_handler.join();
     let _ = phonetr_handler.join();

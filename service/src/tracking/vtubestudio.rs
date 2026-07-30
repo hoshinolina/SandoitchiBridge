@@ -15,8 +15,13 @@ use crate::tracking::{client::TrackingClient, response::TrackingResponse};
 pub struct VTubeStudioTrackingClient;
 
 impl TrackingClient for VTubeStudioTrackingClient {
-    fn run(ip: String, sender: Sender<TrackingResponse>, active: Arc<AtomicBool>) {
-        let socket = UdpSocket::bind("0.0.0.0:0").unwrap();
+    fn run(
+        ip: String,
+        bind: Option<&str>,
+        sender: Sender<TrackingResponse>,
+        active: Arc<AtomicBool>,
+    ) {
+        let socket = UdpSocket::bind(bind.unwrap_or("0.0.0.0:0")).unwrap();
         let _ = socket.set_read_timeout(Some(time::Duration::new(2, 0)));
         let port = socket.local_addr().unwrap().port();
 
