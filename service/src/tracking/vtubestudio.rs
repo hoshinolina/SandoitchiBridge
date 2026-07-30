@@ -8,7 +8,7 @@ use std::{
     time,
 };
 
-use log::warn;
+use log::{warn, info};
 
 use crate::tracking::{client::TrackingClient, response::TrackingResponse};
 
@@ -37,6 +37,8 @@ impl TrackingClient for VTubeStudioTrackingClient {
 
         let mut next_time = time::Instant::now();
 
+        let mut cnt = 0;
+
         while active.load(Ordering::Relaxed) {
             if next_time <= time::Instant::now() {
                 next_time = time::Instant::now() + time::Duration::from_secs(1);
@@ -49,11 +51,17 @@ impl TrackingClient for VTubeStudioTrackingClient {
                         warn!("Unable to request tracking data: {}", error) // Maybe reconnect
                     }
                 }
+
+                info!("Input FPS: {}", cnt);
+                cnt = 0;
             }
 
             match socket.recv_from(&mut buf) {
                 Ok((amt, _src)) => match serde_json::from_slice::<TrackingResponse>(&buf[..amt]) {
-                    Ok(data) => Self::send(&sender, data),
+                    Ok(data) => {
+                        cnt += 1;
+                        Self::send(&sender, data)
+                    }
                     Err(error) => {
                         warn!("Unnable to deserialize: {}", error)
                     }
