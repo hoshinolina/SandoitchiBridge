@@ -223,7 +223,8 @@ impl VTubeStudioPlugin {
         active: Arc<AtomicBool>,
     ) {
         let mut msg_buffer: VecDeque<Message> = VecDeque::new();
-        let mut token: Option<String> = fs::read_to_string("token").ok();
+        let filename = format!("token.{}", self.port);
+        let mut token: Option<String> = fs::read_to_string(&filename).ok();
 
         let vts_status = VTubeStudioPlugin::req_status_msg();
         let (mut precalc_funcs, mut used_timestamps, mut new_params) = self.precalc_cfg();
@@ -336,7 +337,7 @@ impl VTubeStudioPlugin {
                                         .unwrap();
 
                                     let _ =
-                                        fs::write("token", &token_data.data.authentication_token)
+                                        fs::write(&filename, &token_data.data.authentication_token)
                                             .map_err(|e| error!("Unable to save token: {:?}", e));
                                     token = Some(token_data.data.authentication_token);
                                     info!("Recived Token from VtubeStudio");
@@ -351,7 +352,7 @@ impl VTubeStudioPlugin {
                                     msg_buffer.pop_front();
                                     if !auth_data.data.authenticated {
                                         token = None;
-                                        let _ = fs::remove_file("token")
+                                        let _ = fs::remove_file(&filename)
                                             .map_err(|e| error!("Unable to delete token: {:?}", e));
                                         info!("Invalid Token, Requesting new...");
                                         msg_buffer.push_back(VTubeStudioPlugin::auth(&token));
