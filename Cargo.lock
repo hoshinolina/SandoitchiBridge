@@ -771,8 +771,6 @@ dependencies = [
  "evalexpr",
  "log",
  "log4rs",
- "native-windows-derive",
- "native-windows-gui",
  "sandoitchi_bridge_service",
  "serde",
  "serde_json",
