@@ -56,6 +56,14 @@ struct Args {
         help = "Optional delay for config reloading in milliseconds. Default: 0 (disabled)"
     )]
     config_reload_delay: u64,
+    #[arg(
+        short = 'P',
+        long,
+        default_value_t = 8001,
+        hide_default_value = true,
+        help = "VTube Studio port to use. Default: 8001"
+    )]
+    vts_port: u16,
 }
 
 fn main() {
@@ -79,6 +87,7 @@ fn main() {
             args.config,
             args.config_reload_delay,
             args.face_search_timeout,
+            args.vts_port
         ).run(active_flag);
     });
 

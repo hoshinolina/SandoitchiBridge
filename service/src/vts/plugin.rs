@@ -59,6 +59,7 @@ struct CalcFn {
 
 pub struct VTubeStudioPlugin {
     receiver: Receiver<TrackingResponse>,
+    port: u16,
     transformation_cfg_path: String,
     config_reload_interval: Duration,
     face_search_timeout: u64,
@@ -77,9 +78,11 @@ impl VTubeStudioPlugin {
         transformation_cfg_path: String,
         config_reload_delay: u64,
         face_search_timeout: u64,
+        port: u16,
     ) -> Self {
         let this = Self {
             receiver,
+            port,
             transformation_cfg_path,
             config_reload_interval: Duration::from_millis(config_reload_delay),
             face_search_timeout,
@@ -93,13 +96,12 @@ impl VTubeStudioPlugin {
         while active.load(Ordering::Relaxed) {
             let flag = Arc::clone(&active);
 
-            let websocket = VTubeStudioPlugin::connect();
+            let websocket = VTubeStudioPlugin::connect(self.port);
             self.msg_loop(websocket, flag);
         }
     }
 
-    fn connect() -> WebSocket<MaybeTlsStream<TcpStream>> {
-        let mut port = "8001".to_string();
+    fn connect(mut port: u16) -> WebSocket<MaybeTlsStream<TcpStream>> {
         loop {
             match tungstenite::connect(format!("ws://localhost:{}", port)) {
                 Ok((websocket, _responce)) => {
@@ -122,7 +124,7 @@ impl VTubeStudioPlugin {
         }
     }
 
-    fn discover_port() -> Result<String, String> {
+    fn discover_port() -> Result<u16, String> {
         let mut buf = [0; 4096];
 
         let discovery_socket = match UdpSocket::bind("0.0.0.0:47779") {
@@ -145,7 +147,7 @@ impl VTubeStudioPlugin {
             Err(e) => return Err(e.to_string()),
         };
 
-        Ok(data.data.port.to_string())
+        Ok(data.data.port)
     }
 
     fn msg_loop(
