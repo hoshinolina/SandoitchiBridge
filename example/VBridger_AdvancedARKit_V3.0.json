@@ -1,0 +1,274 @@
+[
+  {
+    "name": "FaceAngleX",
+    "func": "HeadRotX * .66",
+    "min": -30.0,
+    "max": 30.0,
+    "defaultValue": 0,
+    "smooth": 0.67,
+    "curve": "ease-in-out"
+  },
+  {
+    "name": "FaceAngleY",
+    "func": "- HeadRotY * .66",
+    "min": -30.0,
+    "max": 30.0,
+    "defaultValue": 0,
+    "smooth": 0.67,
+    "curve": "ease-in-out"
+  },
+  {
+    "name": "FaceAngleZ",
+    "func": "- HeadRotZ * .66",
+    "min": -30.0,
+    "max": 30.0,
+    "defaultValue": 0,
+    "smooth": 0.67,
+    "curve": "ease-in-out"
+  },
+  {
+    "name": "BodyAngleX",
+    "func": "HeadRotX * .66",
+    "min": -30.0,
+    "max": 30.0,
+    "defaultValue": 0,
+    "smooth": 0.14
+  },
+  {
+    "name": "BodyAngleY",
+    "func": "- HeadRotY * .66",
+    "min": -30.0,
+    "max": 30.0,
+    "defaultValue": 0,
+    "smooth": 0.14
+  },
+  {
+    "name": "BodyAngleZ",
+    "func": "- HeadRotZ * .66",
+    "min": -30.0,
+    "max": 30.0,
+    "defaultValue": 0,
+    "smooth": 0.14
+  },
+  {
+    "name": "FacePositionX",
+    "func": "HeadPosX * - 1",
+    "min": -15.0,
+    "max": 15.0,
+    "defaultValue": 0,
+    "smooth": 0.19
+  },
+  {
+    "name": "FacePositionY",
+    "func": "HeadPosY",
+    "min": -15.0,
+    "max": 15.0,
+    "defaultValue": 0,
+    "smooth": 0.19
+  },
+  {
+    "name": "FacePositionZ",
+    "func": "HeadPosZ",
+    "min": -15.0,
+    "max": 15.0,
+    "defaultValue": 0,
+    "smooth": 0.19
+  },
+  {
+    "name": "BodyPositionX",
+    "func": "HeadPosX * - 1",
+    "min": -15.0,
+    "max": 15.0,
+    "defaultValue": 0,
+    "smooth": 0.22
+  },
+  {
+    "name": "BodyPositionY",
+    "func": "HeadPosY",
+    "min": -15.0,
+    "max": 15.0,
+    "defaultValue": 0,
+    "smooth": 0.22
+  },
+  {
+    "name": "BodyPositionZ",
+    "func": "HeadPosZ",
+    "min": -15.0,
+    "max": 15.0,
+    "defaultValue": 0,
+    "smooth": 0.22
+  },
+  {
+    "name": "EyeRightX",
+    "func": "(EyeLookInLeft - .1) - EyeLookOutLeft",
+    "min": -1.0,
+    "max": 1.0,
+    "defaultValue": 0,
+    "smooth": 0.1
+  },
+  {
+    "name": "EyeRightY",
+    "func": "(EyeLookUpLeft - EyeLookDownLeft) + (BrowOuterUpLeft * .15)",
+    "min": -1.0,
+    "max": 1.0,
+    "defaultValue": 0,
+    "smooth": 0.1
+  },
+  {
+    "name": "EyeOpenLeft",
+    "func": ".5 + ((EyeBlinkLeft * - .8) + (EyeWideLeft * .8))",
+    "min": 0.0,
+    "max": 1.0,
+    "defaultValue": 0,
+    "smooth": 0.1
+  },
+  {
+    "name": "EyeOpenRight",
+    "func": ".5 + ((EyeBlinkRight * - .8) + (EyeWideRight * .8))",
+    "min": 0.0,
+    "max": 1.0,
+    "defaultValue": 0,
+    "smooth": 0.1
+  },
+  {
+    "name": "EyeSquintL",
+    "func": "EyeSquintLeft",
+    "min": 0.0,
+    "max": 1.0,
+    "defaultValue": 0
+  },
+  {
+    "name": "EyeSquintR",
+    "func": "EyeSquintRight",
+    "min": 0.0,
+    "max": 1.0,
+    "defaultValue": 0
+  },
+  {
+    "name": "JawOpen",
+    "func": "JawOpen",
+    "min": 0.0,
+    "max": 1.0,
+    "defaultValue": 0,
+    "curve": "ease-out"
+  },
+  {
+    "name": "MouthOpen",
+    "func": "(((JawOpen - MouthClose) - ((MouthRollUpper + MouthRollLower) * .2) + (MouthFunnel * .2)))",
+    "min": 0.0,
+    "max": 1.0,
+    "defaultValue": 0,
+    "smooth": 0.15,
+    "curve": "ease-out"
+  },
+  {
+    "name": "VoiceVolumePlusMouthOpen",
+    "func": "(((JawOpen - MouthClose) - ((MouthRollUpper + MouthRollLower) * .2) + (MouthFunnel * .2)))",
+    "min": 0.0,
+    "max": 1.0,
+    "defaultValue": 0,
+    "curve": "ease-out"
+  },
+  {
+    "name": "MouthSmile",
+    "func": "(2 - ((MouthFrownLeft + MouthFrownRight + MouthPucker) / 1) + ((MouthSmileRight + MouthSmileLeft + ((MouthDimpleLeft + MouthDimpleRight) / 2)) / 1)) / 4",
+    "min": -1.0,
+    "max": 1.0,
+    "defaultValue": 0,
+    "smooth": 0.1
+  },
+  {
+    "name": "VoiceFrequencyPlusMouthSmile",
+    "func": "(2 - ((MouthFrownLeft + MouthFrownRight + MouthPucker) / 1) + ((MouthSmileRight + MouthSmileLeft + ((MouthDimpleLeft + MouthDimpleRight) / 2)) / 1)) / 4",
+    "min": 0.0,
+    "max": 1.0,
+    "defaultValue": 0.5
+  },
+  {
+    "name": "MouthFunnel",
+    "func": "(MouthFunnel) - (JawOpen * .2)",
+    "min": 0.0,
+    "max": 1.0,
+    "defaultValue": 0,
+    "smooth": 0.1
+  },
+  {
+    "name": "MouthPressLipOpen",
+    "func": "(((MouthUpperUpRight + MouthUpperUpLeft + MouthLowerDownRight + MouthLowerDownLeft) / 1.8) - (MouthRollLower + MouthRollUpper))",
+    "min": -1.3,
+    "max": 1.3,
+    "defaultValue": 0,
+    "smooth": 0.1,
+    "curve": "ease-in-out"
+  },
+  {
+    "name": "MouthPucker",
+    "func": "(((MouthDimpleRight + MouthDimpleLeft) * 2) - MouthPucker)",
+    "min": -1.0,
+    "max": 1.0,
+    "defaultValue": 0,
+    "smooth": 0.1
+  },
+  {
+    "name": "MouthX",
+    "func": "((MouthLeft - MouthRight) + (MouthSmileLeft - MouthSmileRight))",
+    "min": -1.0,
+    "max": 1.0,
+    "defaultValue": 0,
+    "smooth": 0.1
+  },
+  {
+    "name": "CheekPuff",
+    "func": "CheekPuff",
+    "min": 0.0,
+    "max": 1.0,
+    "defaultValue": 0
+  },
+  {
+    "name": "TongueOut",
+    "func": "TongueOut",
+    "min": 0.0,
+    "max": 1.0,
+    "defaultValue": 0
+  },
+  {
+    "name": "MouthShrug",
+    "func": "((MouthShrugUpper + MouthShrugLower + MouthPressRight + MouthPressLeft) / 4)",
+    "min": 0.0,
+    "max": 1.0,
+    "defaultValue": 0,
+    "smooth": 0.1
+  },
+  {
+    "name": "Brows",
+    "func": ".5 + (BrowOuterUpRight + BrowOuterUpLeft - BrowDownLeft - BrowDownRight) / 4",
+    "min": 0.0,
+    "max": 1.0,
+    "defaultValue": 0.5,
+    "smooth": 0.15
+  },
+  {
+    "name": "BrowLeftY",
+    "func": ".5 + (BrowOuterUpLeft - BrowDownLeft) + ((MouthRight - MouthLeft) / 8)",
+    "min": 0.0,
+    "max": 1.0,
+    "defaultValue": 0,
+    "smooth": 0.4
+  },
+  {
+    "name": "BrowRightY",
+    "func": ".5 + (BrowOuterUpRight - BrowDownRight) + ((MouthLeft - MouthRight) / 8)",
+    "min": 0.0,
+    "max": 1.0,
+    "defaultValue": 0,
+    "smooth": 0.4
+  },
+  {
+    "name": "BrowInnerUp",
+    "func": "BrowInnerUp",
+    "min": 0.0,
+    "max": 1.0,
+    "defaultValue": 0,
+    "smooth": 0.32
+  }
+]
