@@ -57,7 +57,7 @@ struct Args {
     )]
     config_reload_delay: u64,
     #[arg(
-        short = 'V',
+        short = 's',
         long,
         default_value = "localhost:8001",
         hide_default_value = true,
