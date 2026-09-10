@@ -57,13 +57,13 @@ struct Args {
     )]
     config_reload_delay: u64,
     #[arg(
-        short = 'P',
+        short = 'V',
         long,
-        default_value_t = 8001,
+        default_value = "localhost:8001",
         hide_default_value = true,
-        help = "VTube Studio port to use. Default: 8001"
+        help = "VTube Studio address to use. Default: localhost:8001"
     )]
-    vts_port: u16,
+    vts_addr: String,
     #[arg(
         short = 'b',
         long,
@@ -92,16 +92,29 @@ fn main() {
             args.config,
             args.config_reload_delay,
             args.face_search_timeout,
-            args.vts_port
-        ).run(active_flag);
+            args.vts_addr,
+        )
+        .run(active_flag);
     });
 
-    let function: fn(ip: String, bind: Option<&str>, sender: Sender<TrackingResponse>, active: Arc<AtomicBool>);
+    let function: fn(
+        ip: String,
+        bind: Option<&str>,
+        sender: Sender<TrackingResponse>,
+        active: Arc<AtomicBool>,
+    );
     match args.tracking_client {
         TrackingClientType::VTubeStudio => function = VTubeStudioTrackingClient::run,
         TrackingClientType::IFacialMocap => function = IFacialMocapTrackingClinet::run,
     }
-    let phonetr_handler = thread::spawn(move || function(args.phone_ip, args.bind.as_deref(), sender, active_flag_clone));
+    let phonetr_handler = thread::spawn(move || {
+        function(
+            args.phone_ip,
+            args.bind.as_deref(),
+            sender,
+            active_flag_clone,
+        )
+    });
 
     let _ = pctr_handler.join();
     let _ = phonetr_handler.join();

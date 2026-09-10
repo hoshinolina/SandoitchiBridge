@@ -126,7 +126,7 @@ impl Processor {
 
 pub struct VTubeStudioPlugin {
     receiver: Receiver<TrackingResponse>,
-    port: u16,
+    addr: String,
     transformation_cfg_path: String,
     config_reload_interval: Duration,
     face_search_timeout: u64,
@@ -145,11 +145,11 @@ impl VTubeStudioPlugin {
         transformation_cfg_path: String,
         config_reload_delay: u64,
         face_search_timeout: u64,
-        port: u16,
+        addr: String,
     ) -> Self {
         let this = Self {
             receiver,
-            port,
+            addr,
             transformation_cfg_path,
             config_reload_interval: Duration::from_millis(config_reload_delay),
             face_search_timeout,
@@ -163,35 +163,38 @@ impl VTubeStudioPlugin {
         while active.load(Ordering::Relaxed) {
             let flag = Arc::clone(&active);
 
-            let websocket = VTubeStudioPlugin::connect(self.port);
+            let websocket = VTubeStudioPlugin::connect(&self.addr);
             self.msg_loop(websocket, flag);
         }
     }
 
-    fn connect(mut port: u16) -> WebSocket<MaybeTlsStream<TcpStream>> {
+    fn connect(addr: &String) -> WebSocket<MaybeTlsStream<TcpStream>> {
         loop {
-            match tungstenite::connect(format!("ws://localhost:{}", port)) {
+            let tgt_addr = if addr == "auto" {
+                match VTubeStudioPlugin::discover_vts() {
+                    Ok(a) => a,
+                    Err(e) => {
+                        warn!("{}", e);
+                        continue;
+                    }
+                }
+            } else {
+                addr.clone()
+            };
+            match tungstenite::connect(format!("ws://{}", tgt_addr)) {
                 Ok((websocket, _responce)) => {
-                    info!("Connected to local port:{}", port);
+                    info!("Connected to {}", tgt_addr);
                     return websocket;
                 }
                 Err(error) => {
                     warn!("{}", error);
-                    match VTubeStudioPlugin::discover_port() {
-                        Ok(prt) => {
-                            port = prt;
-                        }
-                        Err(e) => {
-                            warn!("{}", e);
-                            continue;
-                        }
-                    }
                 }
             }
+            std::thread::sleep(Duration::from_secs(1));
         }
     }
 
-    fn discover_port() -> Result<u16, String> {
+    fn discover_vts() -> Result<String, String> {
         let mut buf = [0; 4096];
 
         let discovery_socket = match UdpSocket::bind("0.0.0.0:47779") {
@@ -204,7 +207,7 @@ impl VTubeStudioPlugin {
             Err(e) => return Err(e.to_string()),
         };
 
-        let (amt, _src) = match discovery_socket.recv_from(&mut buf) {
+        let (amt, src) = match discovery_socket.recv_from(&mut buf) {
             Ok(m) => m,
             Err(e) => return Err(e.to_string()),
         };
@@ -214,7 +217,7 @@ impl VTubeStudioPlugin {
             Err(e) => return Err(e.to_string()),
         };
 
-        Ok(data.data.port)
+        Ok(format!("{}:{}", src.ip(), data.data.port))
     }
 
     fn msg_loop(
@@ -223,7 +226,7 @@ impl VTubeStudioPlugin {
         active: Arc<AtomicBool>,
     ) {
         let mut msg_buffer: VecDeque<Message> = VecDeque::new();
-        let filename = format!("token.{}", self.port);
+        let filename = format!("token.{}", self.addr.replace(":", "_"));
         let mut token: Option<String> = fs::read_to_string(&filename).ok();
 
         let vts_status = VTubeStudioPlugin::req_status_msg();
