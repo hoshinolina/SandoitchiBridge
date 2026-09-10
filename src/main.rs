@@ -74,16 +74,14 @@ struct Args {
 }
 
 fn main() {
+    env_logger::init();
+
     let args = Args::parse();
 
     println!("Github: https://github.com/an1by/SandoitchiBridge");
 
     let active_flag = Arc::new(AtomicBool::new(true));
     let active_flag_clone = Arc::clone(&active_flag);
-
-    let log_config = include_str!("../configs/log_cfg.yml");
-    let raw_log_config = serde_yaml::from_str(log_config).unwrap();
-    log4rs::init_raw_config(raw_log_config).unwrap();
 
     let (sender, receiver): (Sender<TrackingResponse>, Receiver<TrackingResponse>) =
         mpsc::channel();
