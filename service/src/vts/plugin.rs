@@ -103,14 +103,11 @@ impl Processor {
 
             let o = match self.conf.curve {
                 Curve::Linear => t,
-                Curve::EaseIn => t * t * t,
-                Curve::EaseOut => 1. - (1. - t).powf(3.),
+                Curve::EaseIn => t * t,
+                Curve::EaseOut => t * (2.0 - t),
                 Curve::EaseInOut => {
-                    if t < 0.5 {
-                        4. * t * t * t
-                    } else {
-                        1. - (-2. * t + 2.).powf(3.) / 2.
-                    }
+                    let u = t - 0.5;
+                    0.5 + 2.0 * u * (1.0 - u.abs())
                 }
             };
 
