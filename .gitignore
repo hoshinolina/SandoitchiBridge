@@ -31,3 +31,10 @@ $RECYCLE.BIN/
 
 # macOS
 .DS_Store
+
+# Credentials
+token.*
+
+# Settings
+calibration.*.json
+
