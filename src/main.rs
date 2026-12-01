@@ -71,6 +71,11 @@ struct Args {
         help = "Bind address for receiving connections"
     )]
     bind: Option<String>,
+    #[arg(
+        long,
+        help = "Capture and save a new neutral pose for this tracking source"
+    )]
+    calibrate: bool,
 }
 
 fn main() {
@@ -86,15 +91,21 @@ fn main() {
     let (sender, receiver): (Sender<TrackingResponse>, Receiver<TrackingResponse>) =
         mpsc::channel();
 
+    let calibration_path = std::path::Path::new(&args.config)
+        .with_file_name(format!("calibration.{}.json", args.tracking_client));
     let pctr_handler = thread::spawn(move || {
-        VTubeStudioPlugin::new(
+        let mut plugin = VTubeStudioPlugin::new(
             receiver,
             args.config,
             args.config_reload_delay,
             args.face_search_timeout,
             args.vts_addr,
-        )
-        .run(active_flag);
+        );
+        if let Err(e) = plugin.prepare_calibration(&calibration_path, args.calibrate) {
+            eprintln!("{e}");
+            return;
+        }
+        plugin.run(active_flag);
     });
 
     let function: fn(

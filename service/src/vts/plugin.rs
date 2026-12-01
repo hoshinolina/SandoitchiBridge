@@ -21,7 +21,7 @@ use tungstenite::{stream::MaybeTlsStream, Message, WebSocket};
 use crate::{
     tracking::response::TrackingResponse,
     utils::{get_current_timestamp, get_current_timestamp_ms},
-    vts::{requests, responses},
+    vts::{calibration::NeutralPose, requests, responses},
 };
 
 #[derive(serde::Serialize, serde::Deserialize, Debug)]
@@ -123,6 +123,7 @@ impl Processor {
 
 pub struct VTubeStudioPlugin {
     receiver: Receiver<TrackingResponse>,
+    neutral_pose: NeutralPose,
     addr: String,
     transformation_cfg_path: String,
     config_reload_interval: Duration,
@@ -147,6 +148,7 @@ impl VTubeStudioPlugin {
     ) -> Self {
         let this = Self {
             receiver,
+            neutral_pose: NeutralPose::default(),
             addr,
             transformation_cfg_path,
             config_reload_interval: Duration::from_millis(config_reload_delay),
@@ -155,6 +157,15 @@ impl VTubeStudioPlugin {
             last_context_timestamp: LazyLock::new(|| Mutex::new(0)),
         };
         return this;
+    }
+
+    pub fn prepare_calibration(
+        &mut self,
+        path: &std::path::Path,
+        capture: bool,
+    ) -> std::io::Result<()> {
+        self.neutral_pose = NeutralPose::prepare(path, &self.receiver, capture)?;
+        Ok(())
     }
 
     pub fn run(&self, active: Arc<AtomicBool>) {
@@ -531,7 +542,8 @@ impl VTubeStudioPlugin {
         self.insert_cyclic_info(&mut context, used_timestamps);
 
         for v in &raw_data.blend_shapes {
-            context.set_value(v.k.clone(), v.v.into()).unwrap();
+            let value = self.neutral_pose.apply(v);
+            context.set_value(v.k.clone(), value.into()).unwrap();
         }
 
         context.set_value("Volume".into(), volume.into()).unwrap();
