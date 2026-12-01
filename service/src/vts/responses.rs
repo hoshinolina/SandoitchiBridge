@@ -36,3 +36,8 @@ pub struct APIError {
     pub error_id: u16,
     pub message: String,
 }
+
+#[derive(serde::Serialize, serde::Deserialize, Debug)]
+pub struct ParameterValue {
+    pub value: f64,
+}

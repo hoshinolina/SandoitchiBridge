@@ -148,6 +148,8 @@ Hapihapi
 Exclusive variables for this bridge:
 
 ```python
+# Microphone loudness (0 to 1) from VoiceVolume. Enable the microphone in VTube Studio.
+Volume
 # Indicates whether a face was found.
 FaceFound
 # In one second (1000ms), its value changes linearly from 0 to 1 and back.

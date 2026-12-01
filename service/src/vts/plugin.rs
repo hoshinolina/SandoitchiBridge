@@ -41,7 +41,7 @@ struct VTSApiResponse<T> {
 struct VTSApiRequest<'a, T> {
     api_name: &'a str,
     api_version: &'a str,
-    #[serde(rename(deserialize = "requestID"))]
+    #[serde(rename = "requestID")]
     request_id: &'a str,
     message_type: &'a str,
     data: Option<T>,
@@ -134,6 +134,7 @@ pub struct VTubeStudioPlugin {
 
 impl VTubeStudioPlugin {
     const REQUEST_ID: &str = "SandoitchiBridge";
+    const VOLUME_REQUEST_ID: &str = "SandoitchiVolume";
     const VTS_API_VERSION: &str = "1.0";
     const AFK_PARAMETERS: [&str; 3] = ["FaceFound", "Wave", "PingPong"];
 
@@ -226,6 +227,7 @@ impl VTubeStudioPlugin {
         let filename = format!("token.{}", self.addr.replace(":", "_"));
         let mut token: Option<String> = fs::read_to_string(&filename).ok();
 
+        let volume_request = Self::req_volume_msg();
         let vts_status = VTubeStudioPlugin::req_status_msg();
         let (mut precalc_funcs, mut used_timestamps, mut new_params) = self.precalc_cfg();
         let mut last_vals = HashMap::new();
@@ -235,16 +237,21 @@ impl VTubeStudioPlugin {
 
         let mut last_time_config_reloaded = Instant::now();
 
+        let mut poll_volume = Self::uses_volume(&precalc_funcs);
+        let mut next_volume_poll = Instant::now();
+        let mut volume = 0.0;
         let mut dont_send = false;
 
         while active.load(Ordering::Relaxed) {
-            if !self.config_reload_interval.is_zero()
+            if !dont_send
+                && !self.config_reload_interval.is_zero()
                 && last_time_config_reloaded.elapsed() > self.config_reload_interval
             {
                 last_time_config_reloaded = Instant::now();
 
                 (precalc_funcs, used_timestamps, new_params) = self.precalc_cfg();
 
+                poll_volume = Self::uses_volume(&precalc_funcs);
                 msg_buffer.clear();
                 msg_buffer.push_back(vts_status.clone());
                 msg_buffer.append(&mut new_params);
@@ -253,6 +260,9 @@ impl VTubeStudioPlugin {
             }
 
             if !dont_send {
+                if msg_buffer.is_empty() && poll_volume && Instant::now() >= next_volume_poll {
+                    msg_buffer.push_back(volume_request.clone());
+                }
                 if let Some(msg) = msg_buffer.front() {
                     match websocket.send(msg.clone()) {
                         Ok(_) => {}
@@ -262,8 +272,12 @@ impl VTubeStudioPlugin {
                         }
                     }
                 } else {
-                    let tracking_data =
-                        self.tracking_msg(&mut precalc_funcs, &mut last_vals, &used_timestamps);
+                    let tracking_data = self.tracking_msg(
+                        &mut precalc_funcs,
+                        &mut last_vals,
+                        &used_timestamps,
+                        volume,
+                    );
 
                     if tracking_data.is_some() {
                         match websocket.send(tracking_data.unwrap()) {
@@ -287,6 +301,12 @@ impl VTubeStudioPlugin {
 
                         match msg_value["messageType"].as_str() {
                             Some(msg_type) => match msg_type {
+                                "ParameterValueResponse" | "APIError"
+                                    if msg_value["requestID"] == Self::VOLUME_REQUEST_ID =>
+                                {
+                                    (volume, next_volume_poll) = Self::volume_response(msg_value);
+                                    msg_buffer.pop_front();
+                                }
                                 "APIError" => {
                                     let err_data = serde_json::from_value::<
                                         VTSApiResponse<responses::APIError>,
@@ -417,6 +437,7 @@ impl VTubeStudioPlugin {
         last_vals: &mut HashMap<String, f64>,
         used_timestamps: &HashSet<u64>,
         face_search_timeout: &u64,
+        volume: f64,
     ) -> Option<Message> {
         let mut params: Vec<requests::TrackingParam> = Vec::new();
         {
@@ -441,6 +462,9 @@ impl VTubeStudioPlugin {
                         .unwrap();
                 }
             }
+            mutex_context
+                .set_value("Volume".into(), volume.into())
+                .unwrap();
             self.insert_cyclic_info(&mut mutex_context, used_timestamps);
 
             let cloned_context = mutex_context.clone();
@@ -484,6 +508,7 @@ impl VTubeStudioPlugin {
         precalc_funcs: &mut Vec<Processor>,
         last_vals: &mut HashMap<String, f64>,
         used_timestamps: &HashSet<u64>,
+        volume: f64,
     ) -> Option<Message> {
         let mut context = HashMapContext::new();
 
@@ -498,6 +523,7 @@ impl VTubeStudioPlugin {
                     last_vals,
                     used_timestamps,
                     &self.face_search_timeout,
+                    volume,
                 );
             }
         };
@@ -508,6 +534,7 @@ impl VTubeStudioPlugin {
             context.set_value(v.k.clone(), v.v.into()).unwrap();
         }
 
+        context.set_value("Volume".into(), volume.into()).unwrap();
         context
             .set_value("HeadPosX".into(), raw_data.position.x.into())
             .unwrap();
@@ -578,6 +605,40 @@ impl VTubeStudioPlugin {
 
         let request_string = serde_json::to_string(&request).unwrap();
         Some(Message::text(request_string))
+    }
+
+    fn uses_volume(processors: &[Processor]) -> bool {
+        processors.iter().any(|processor| {
+            processor
+                .node
+                .iter_read_variable_identifiers()
+                .any(|id| id == "Volume")
+        })
+    }
+
+    fn volume_response(message: Value) -> (f64, Instant) {
+        let (volume, delay) =
+            match serde_json::from_value::<VTSApiResponse<responses::ParameterValue>>(message) {
+                Ok(response) => (
+                    response.data.value.clamp(0.0, 1.0),
+                    Duration::from_millis(16),
+                ),
+                Err(_) => (0.0, Duration::from_secs(2)),
+            };
+        (volume, Instant::now() + delay)
+    }
+
+    fn req_volume_msg() -> Message {
+        let request = VTSApiRequest {
+            data: Some(requests::ParameterValue {
+                name: "VoiceVolume",
+            }),
+            api_name: "VTubeStudioPublicAPI",
+            api_version: Self::VTS_API_VERSION,
+            request_id: Self::VOLUME_REQUEST_ID,
+            message_type: "ParameterValueRequest",
+        };
+        Message::text(serde_json::to_string(&request).unwrap())
     }
 
     fn req_status_msg() -> Message {

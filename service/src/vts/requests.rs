@@ -38,3 +38,8 @@ pub struct InjectParams<'a> {
     pub mode: &'a str,
     pub parameter_values: Vec<TrackingParam<'a>>,
 }
+
+#[derive(serde::Serialize, serde::Deserialize, Debug)]
+pub struct ParameterValue<'a> {
+    pub name: &'a str,
+}
